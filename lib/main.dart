@@ -173,11 +173,17 @@ class _ProfilePageState extends State<ProfilePage> {
 
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:profile_img_picker/firebase_options.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MyApp());
 }
 
@@ -208,6 +214,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+
+   // FirebaseFirestore fireStore = FirebaseFirestore.instance;
+
     return Scaffold(
       appBar: AppBar(
         title: Text("My Profile"),
@@ -235,6 +244,32 @@ class _ProfilePageState extends State<ProfilePage> {
 
               if(croppedImage!=null){
                 selectedImg = File(croppedImage.path);
+
+                FirebaseStorage storage = FirebaseStorage.instance;
+
+                Reference ref = storage.ref();
+
+                Reference imgRef = ref.child("profile_pics").child("${DateTime.now().microsecondsSinceEpoch}.jpg");
+
+                var imgBytes = selectedImg!.readAsBytesSync();
+
+                UploadTask uploadTask = imgRef.putData(imgBytes);
+
+                uploadTask.asStream().listen((event){
+                  print("${event.bytesTransferred} / ${event.totalBytes}");
+                });
+
+                uploadTask.whenComplete(() async {
+                  String url = await imgRef.getDownloadURL();
+                  print(url);
+
+                  FirebaseFirestore fireStore = FirebaseFirestore.instance;
+                  fireStore
+                      .collection("users")
+                      .doc("${DateTime.now().microsecondsSinceEpoch}")
+                      .set({"profile_pic": url});
+                });
+
                 setState(() {
 
                 });
@@ -259,3 +294,4 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 }
+
